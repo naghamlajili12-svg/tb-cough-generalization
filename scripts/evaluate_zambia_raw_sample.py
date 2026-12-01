@@ -5,7 +5,6 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
-from sklearn.preprocessing import StandardScaler
 
 
 FEATURES_DIR = Path("data/processed/features")
@@ -88,22 +87,14 @@ for feature_type in FEATURE_TYPES:
         groups,
     )
 
-    if feature_type == "timefreq":
-        X_patient = StandardScaler().fit_transform(
-            np.nan_to_num(
-                X_patient,
-                nan=0.0,
-                posinf=0.0,
-                neginf=0.0,
-            )
-        )
-    else:
-        X_patient = np.nan_to_num(
-            X_patient,
-            nan=0.0,
-            posinf=0.0,
-            neginf=0.0,
-        )
+    # Random Forest does not require feature scaling.
+    # Cleaning is applied without learning statistics from validation folds.
+    X_patient = np.nan_to_num(
+        X_patient,
+        nan=0.0,
+        posinf=0.0,
+        neginf=0.0,
+    )
 
     class_counts = np.bincount(y_patient)
 
