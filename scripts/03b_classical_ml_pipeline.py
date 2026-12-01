@@ -40,9 +40,10 @@ import seaborn as sns
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import StratifiedGroupKFold
-from sklearn.preprocessing import StandardScaler
 from tqdm import tqdm
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
@@ -102,7 +103,12 @@ MODEL_LABELS = {"log_reg": "LR", "rf": "RF", "gb": "GB"}
 
 def make_model(model_name: str, params: dict):
     if model_name == "log_reg":
-        return LogisticRegression(**params)
+        return Pipeline(
+            steps=[
+                ("scaler", StandardScaler()),
+                ("classifier", LogisticRegression(**params)),
+            ]
+        )
     if model_name == "rf":
         return RandomForestClassifier(random_state=RANDOM_SEED, **params)
     if model_name == "gb":
@@ -157,14 +163,15 @@ def backward_elimination(X_tr, y_tr, X_val, y_val, clf, min_features, eliminatio
 # =============================================================================
 
 def load_dataset(key: str, feature_type: str) -> dict:
-    """Load one dataset's feature arrays; standardise + clip time/freq features."""
+    """Load feature arrays without fitting preprocessing on evaluation data."""
     base = FEATURES_DIR / feature_type
     features = np.load(base / f"{key}_features.npy")
-    if feature_type == "timefreq":
-        features = StandardScaler().fit_transform(
-            np.nan_to_num(features, nan=0.0, posinf=0.0, neginf=0.0)
-        )
-        features = np.clip(features, -5, 5)  # guard against extreme values
+    features = np.nan_to_num(
+        features,
+        nan=0.0,
+        posinf=0.0,
+        neginf=0.0,
+    )
     return {
         "features": features,
         "labels": np.load(base / f"{key}_labels.npy"),
